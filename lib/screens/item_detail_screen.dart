@@ -1,8 +1,11 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/app_logger.dart';
+import '../services/lofo_features_helper.dart';
 
 class ItemDetailScreen extends StatelessWidget {
   final Map<String, dynamic> itemData;
@@ -65,6 +68,54 @@ class ItemDetailScreen extends StatelessWidget {
     }
   }
 
+  void _showFullImage(BuildContext context, String imageUrl) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.8,
+                maxScale: 4.0,
+                child: kIsWeb || imageUrl.startsWith('http') || imageUrl.startsWith('blob:')
+                    ? Image.network(
+                        imageUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.broken_image,
+                          color: Colors.white54,
+                          size: 64,
+                        ),
+                      )
+                    : Image.file(
+                        File(imageUrl),
+                        fit: BoxFit.contain,
+                      ),
+              ),
+            ),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: SafeArea(
+                child: CircleAvatar(
+                  backgroundColor: Colors.black.withValues(alpha: 0.6),
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white, size: 26),
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -74,6 +125,7 @@ class ItemDetailScreen extends StatelessWidget {
     final String description = (itemData['description'] ?? '-').toString();
     final String imageUrl = (itemData['imageUrl'] ?? '').toString();
     final String phone = _extractPhoneNumber(itemData);
+    final dynamic incidentTime = itemData['incidentTime'] ?? itemData['createdAt'];
 
     final String rawType = (itemData['type'] ?? itemData['status'] ?? 'lost').toString().toLowerCase();
     final bool isLost = rawType == 'lost' || rawType == 'hilang' || rawType == 'barang hilang';
@@ -92,6 +144,14 @@ class ItemDetailScreen extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         elevation: 0,
+        actions: [
+          if (itemId.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.flag_outlined),
+              tooltip: 'Laporkan Penyalahgunaan',
+              onPressed: () => LofoFeaturesHelper.showReportAbuseSheet(context, itemId),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -107,12 +167,42 @@ class ItemDetailScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: imageUrl.trim().isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
+                  ? GestureDetector(
+                      onTap: () => _showFullImage(context, imageUrl),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: kIsWeb || imageUrl.startsWith('http') || imageUrl.startsWith('blob:')
+                                ? Image.network(
+                                    imageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
+                                  )
+                                : Image.file(
+                                    File(imageUrl),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
+                                  ),
+                          ),
+                          Positioned(
+                            bottom: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(
+                                Icons.fullscreen,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   : _buildPlaceholderImage(isDark),
@@ -159,19 +249,46 @@ class ItemDetailScreen extends StatelessWidget {
               children: [
                 const Icon(Icons.location_on, color: primaryColor, size: 22),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Lokasi', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey, fontSize: 12)),
-                    Text(
-                      location,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : Colors.black87,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Lokasi', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey, fontSize: 12)),
+                      Text(
+                        location,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Waktu Kejadian
+            Row(
+              children: [
+                const Icon(Icons.access_time_filled, color: primaryColor, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Waktu Kejadian', style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey, fontSize: 12)),
+                      Text(
+                        LofoFeaturesHelper.formatIncidentTime(incidentTime),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -232,8 +349,42 @@ class ItemDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
+            // TOMBOL SHARE POSTER (Untuk Semua User)
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () => LofoFeaturesHelper.shareReportAsPoster(
+                  context: context,
+                  title: title,
+                  status: displayStatus,
+                  location: location,
+                  incidentTime: incidentTime,
+                  whatsapp: phone.isNotEmpty ? phone : '-',
+                  description: description,
+                  imageUrl: imageUrl,
+                ),
+                icon: const Icon(Icons.share, color: primaryColor),
+                label: const Text(
+                  'BAGIKAN POSTER INFO',
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: primaryColor, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+
             // TOMBOL KHUSUS PEMBUAT LAPORAN: TANDAI DITEMUKAN
-            if (isOwner && isLost)
+            if (isOwner && isLost) ...[
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -285,6 +436,7 @@ class ItemDetailScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ),

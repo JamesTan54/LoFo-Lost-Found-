@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import '../routes/app_routes.dart';
 import '../services/notification_service.dart';
 import '../services/camera_service.dart';
+import '../services/lofo_features_helper.dart';
+import 'camera_capture_screen.dart';
 
 class AddItemScreen extends StatefulWidget {
   const AddItemScreen({super.key});
@@ -29,6 +32,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   final CameraService _cameraService = CameraService();
   XFile? _selectedImage;
+  String? _base64ImageData;
+  DateTime? _selectedIncidentTime;
 
   final String _reportType = 'Barang Hilang';
   bool _isLoading = false;
@@ -43,7 +48,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
     }
   }
 
-  
   void _showTopNotification({required String title, required String message}) {
     final overlay = Overlay.of(context);
     late OverlayEntry overlayEntry;
@@ -58,7 +62,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFF3D2314), // Warna Header Home
+              color: const Color(0xFF3D2314),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -73,7 +77,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: const BoxDecoration(
-                    color: Color(0xFFC87038), // Warna Accent Utama
+                    color: Color(0xFFC87038),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.check_circle_outline, color: Colors.white, size: 22),
@@ -114,7 +118,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
     overlay.insert(overlayEntry);
 
-    // Otomatis menutup notifikasi setelah 3.5 detik
     Future.delayed(const Duration(milliseconds: 3500), () {
       if (overlayEntry.mounted) {
         overlayEntry.remove();
@@ -122,21 +125,86 @@ class _AddItemScreenState extends State<AddItemScreen> {
     });
   }
 
-  Future<void> _takePicture() async {
+  Future<void> _pickImage(ImageSource source) async {
     try {
-      final image = await _cameraService.takePhoto();
+      XFile? image;
+      if (source == ImageSource.camera) {
+        image = await Navigator.push<XFile?>(
+          context,
+          MaterialPageRoute(builder: (_) => const CameraCaptureScreen()),
+        );
+      } else {
+        final ImagePicker picker = ImagePicker();
+        image = await picker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 800,
+          maxHeight: 800,
+          imageQuality: 70,
+        );
+      }
+
       if (image != null) {
+        final Uint8List bytes = await image.readAsBytes();
+        final String encoded = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+
+        if (encoded.length > 900000) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Ukuran foto terlalu besar (>900KB). Gunakan foto yang lebih kecil.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+
         setState(() {
           _selectedImage = image;
-          _imageUrlController.text = image.path;
+          _base64ImageData = encoded;
+          _imageUrlController.text = image!.name;
         });
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengakses kamera: $e')),
+        SnackBar(content: Text('Gagal mengambil gambar: $e')),
       );
     }
+  }
+
+  void _showImageSourceOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.camera_alt, color: Color(0xFFC87038)),
+                title: const Text('Ambil Foto dari Kamera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library, color: Color(0xFFC87038)),
+                title: const Text('Pilih File / Galeri Foto'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _submitReport() async {
@@ -150,14 +218,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
       return;
     }
 
-    // Aktifkan Loading State
     setState(() => _isLoading = true);
 
     final titleText = _titleController.text.trim();
     final locationText = _locationController.text.trim();
+    final String finalImageUrl = _base64ImageData ?? _imageUrlController.text.trim();
 
     try {
-      // Simpan Data ke Firestore
       await FirebaseFirestore.instance.collection('reports').add({
         'userId': user.uid,
         'type': _reportType,
@@ -165,18 +232,18 @@ class _AddItemScreenState extends State<AddItemScreen> {
         'title': titleText,
         'location': locationText,
         'phone': _phoneController.text.trim(),
-        'imageUrl': _imageUrlController.text.trim(),
+        'imageUrl': finalImageUrl,
         'description': _descriptionController.text.trim(),
+        'incidentTime': Timestamp.fromDate(_selectedIncidentTime ?? DateTime.now()),
         'createdAt': FieldValue.serverTimestamp(),
+        'isHidden': false,
       });
 
-      // Pemicu Notifikasi Sistem Lokal (Safety Catch)
       NotificationService.showNotification(
         title: 'Laporan Berhasil Dibuat! 📢',
         body: 'Barang "$titleText" di $locationText telah tercatat.',
       );
 
-      // Tampilkan Pop-Up Notifikasi di Atas Layar (Custom UI)
       if (mounted) {
         _showTopNotification(
           title: 'Laporan Berhasil Dibuat! 📢',
@@ -192,6 +259,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _descriptionController.clear();
       setState(() {
         _selectedImage = null;
+        _base64ImageData = null;
+        _selectedIncidentTime = null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -244,9 +313,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       TextFormField(
                         controller: _titleController,
                         enabled: !_isLoading,
+                        style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.shopping_bag_outlined),
+                          prefixIconColor: Colors.black54,
                           hintText: 'Nama Barang',
+                          hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
@@ -262,9 +334,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       TextFormField(
                         controller: _locationController,
                         enabled: !_isLoading,
+                        style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.location_on_outlined),
+                          prefixIconColor: Colors.black54,
                           hintText: 'Lokasi Ditemukan / Hilang di Kampus',
+                          hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
@@ -276,14 +351,58 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       ),
                       const SizedBox(height: 12),
 
+                      // Input Waktu Kejadian
+                      InkWell(
+                        onTap: _isLoading
+                            ? null
+                            : () => LofoFeaturesHelper.pickIncidentDateTime(context, (picked) {
+                                  setState(() => _selectedIncidentTime = picked);
+                                }),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade400),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.access_time, color: Colors.black54),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _selectedIncidentTime == null
+                                      ? 'Pilih Waktu Kejadian (Opsional)'
+                                      : LofoFeaturesHelper.formatIncidentTime(
+                                          Timestamp.fromDate(_selectedIncidentTime!),
+                                        ),
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: _selectedIncidentTime == null
+                                        ? Colors.grey.shade600
+                                        : Colors.black87,
+                                  ),
+                                ),
+                              ),
+                              const Icon(Icons.calendar_today, size: 18, color: Color(0xFFC87038)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
                       // Input No HP
                       TextFormField(
                         controller: _phoneController,
                         enabled: !_isLoading,
                         keyboardType: TextInputType.phone,
+                        style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.phone_outlined),
+                          prefixIconColor: Colors.black54,
                           hintText: 'Nomor Telepon / WhatsApp',
+                          hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
@@ -302,10 +421,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             child: TextFormField(
                               controller: _imageUrlController,
                               enabled: !_isLoading,
-                              onChanged: (_) => setState(() {}),
+                              style: const TextStyle(color: Colors.black87),
+                              onChanged: (_) => setState(() {
+                                _selectedImage = null;
+                                _base64ImageData = null;
+                              }),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.image_outlined),
+                                prefixIconColor: Colors.black54,
                                 hintText: 'URL Gambar (Opsional)',
+                                hintStyle: TextStyle(color: Colors.grey.shade600),
                                 filled: true,
                                 fillColor: Colors.grey.shade50,
                                 border: OutlineInputBorder(
@@ -317,7 +442,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton(
-                            onPressed: _isLoading ? null : _takePicture,
+                            onPressed: _isLoading ? null : _showImageSourceOptions,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFC87038),
                               foregroundColor: Colors.white,
@@ -359,9 +484,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
                                       ),
                                     ),
                                   )
-                                : Column(
+                                : const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
-                                    children: const [
+                                    children: [
                                       Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey),
                                       SizedBox(height: 8),
                                       Text(
@@ -378,12 +503,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         controller: _descriptionController,
                         enabled: !_isLoading,
                         maxLines: 3,
+                        style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Padding(
                             padding: EdgeInsets.only(bottom: 32),
                             child: Icon(Icons.description_outlined),
                           ),
+                          prefixIconColor: Colors.black54,
                           hintText: 'Deskripsi Detail',
+                          hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
@@ -429,7 +557,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
           ),
 
-          // OVERLAY LOADING OVERLAY KETIKA _isLoading BERJALAN
           if (_isLoading)
             Container(
               color: Colors.black.withOpacity(0.3),
@@ -437,11 +564,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 child: Card(
                   elevation: 4,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
+                      children: [
                         CircularProgressIndicator(color: Color(0xFFC87038)),
                         SizedBox(height: 16),
                         Text(
@@ -459,7 +586,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
             ),
         ],
       ),
-
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: _onItemTapped,

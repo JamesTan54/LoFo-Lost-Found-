@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/theme_provider.dart';
 import '../routes/app_routes.dart';
 import '../services/app_logger.dart';
+import '../widgets/notification_bell_button.dart';
 import 'item_detail_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -73,6 +74,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
+          const NotificationBellButton(),
           IconButton(
             tooltip: 'Ganti Tema',
             icon: Icon(
@@ -391,8 +393,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             label: 'Lapor',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined),
-            label: 'Laporan Saya',
+            icon: Icon(Icons.person_outline),
+            label: 'Akun',
           ),
         ],
       ),
