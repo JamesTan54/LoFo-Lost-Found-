@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/theme_provider.dart';
 import '../routes/app_routes.dart';
 import '../services/app_logger.dart';
+import '../services/force_update_service.dart';
 import '../widgets/notification_bell_button.dart';
 import 'item_detail_screen.dart';
 
@@ -34,6 +37,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _cleanupTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ForceUpdateService.checkForUpdate(context);
+    });
   }
 
   @override
@@ -57,6 +63,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (mounted) {
       Navigator.pushReplacementNamed(context, AppRoutes.login);
     }
+  }
+
+  Widget _renderItemImage(String imageUrl, bool isDark) {
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return _buildPlaceholderImage(isDark);
+
+    if (trimmed.startsWith('data:image')) {
+      try {
+        final base64Str = trimmed.split(',').last;
+        final Uint8List bytes = base64Decode(base64Str);
+        return Image.memory(
+          bytes,
+          width: 70,
+          height: 70,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _buildPlaceholderImage(isDark),
+        );
+      } catch (_) {
+        return _buildPlaceholderImage(isDark);
+      }
+    }
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Image.network(
+        trimmed,
+        width: 70,
+        height: 70,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildPlaceholderImage(isDark),
+      );
+    }
+
+    return _buildPlaceholderImage(isDark);
   }
 
   @override
@@ -300,15 +339,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: imageUrl.trim().isNotEmpty
-                                      ? Image.network(
-                                          imageUrl,
-                                          width: 70,
-                                          height: 70,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
-                                        )
-                                      : _buildPlaceholderImage(isDark),
+                                  child: _renderItemImage(imageUrl, isDark),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(

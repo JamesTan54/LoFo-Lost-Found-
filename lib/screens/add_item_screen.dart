@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import '../routes/app_routes.dart';
 import '../services/notification_service.dart';
@@ -46,6 +47,16 @@ class _AddItemScreenState extends State<AddItemScreen> {
     } else if (index == 2) {
       Navigator.pushReplacementNamed(context, AppRoutes.myReports);
     }
+  }
+
+  String _compressAndEncodeBase64(Uint8List rawBytes) {
+    final decoded = img.decodeImage(rawBytes);
+    if (decoded == null) {
+      return 'data:image/jpeg;base64,\${base64Encode(rawBytes)}';
+    }
+    final resized = decoded.width > 720 ? img.copyResize(decoded, width: 720) : decoded;
+    final compressedJpg = img.encodeJpg(resized, quality: 70);
+    return 'data:image/jpeg;base64,\${base64Encode(compressedJpg)}';
   }
 
   void _showTopNotification({required String title, required String message}) {
@@ -145,18 +156,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
       if (image != null) {
         final Uint8List bytes = await image.readAsBytes();
-        final String encoded = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-
-        if (encoded.length > 900000) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Ukuran foto terlalu besar (>900KB). Gunakan foto yang lebih kecil.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-          return;
-        }
+        final String encoded = _compressAndEncodeBase64(bytes);
 
         setState(() {
           _selectedImage = image;
@@ -167,7 +167,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengambil gambar: $e')),
+        SnackBar(content: Text('Gagal mengambil gambar: \$e')),
       );
     }
   }
@@ -265,7 +265,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menambahkan laporan: $e')),
+        SnackBar(content: Text('Gagal menambahkan laporan: \$e')),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);

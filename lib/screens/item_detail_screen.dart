@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +69,39 @@ class ItemDetailScreen extends StatelessWidget {
     }
   }
 
+  Widget _buildImageWidget(String imageUrl, {required BoxFit fit, required Widget fallback}) {
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return fallback;
+
+    if (trimmed.startsWith('data:image')) {
+      try {
+        final base64Str = trimmed.split(',').last;
+        final Uint8List bytes = base64Decode(base64Str);
+        return Image.memory(
+          bytes,
+          fit: fit,
+          errorBuilder: (_, __, ___) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    if (kIsWeb || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:')) {
+      return Image.network(
+        trimmed,
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback,
+      );
+    }
+
+    return Image.file(
+      File(trimmed),
+      fit: fit,
+      errorBuilder: (_, __, ___) => fallback,
+    );
+  }
+
   void _showFullImage(BuildContext context, String imageUrl) {
     showDialog(
       context: context,
@@ -80,20 +114,15 @@ class ItemDetailScreen extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 0.8,
                 maxScale: 4.0,
-                child: kIsWeb || imageUrl.startsWith('http') || imageUrl.startsWith('blob:')
-                    ? Image.network(
-                        imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.broken_image,
-                          color: Colors.white54,
-                          size: 64,
-                        ),
-                      )
-                    : Image.file(
-                        File(imageUrl),
-                        fit: BoxFit.contain,
-                      ),
+                child: _buildImageWidget(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  fallback: const Icon(
+                    Icons.broken_image,
+                    color: Colors.white54,
+                    size: 64,
+                  ),
+                ),
               ),
             ),
             Positioned(
@@ -174,17 +203,11 @@ class ItemDetailScreen extends StatelessWidget {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: kIsWeb || imageUrl.startsWith('http') || imageUrl.startsWith('blob:')
-                                ? Image.network(
-                                    imageUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
-                                  )
-                                : Image.file(
-                                    File(imageUrl),
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderImage(isDark),
-                                  ),
+                            child: _buildImageWidget(
+                              imageUrl,
+                              fit: BoxFit.cover,
+                              fallback: _buildPlaceholderImage(isDark),
+                            ),
                           ),
                           Positioned(
                             bottom: 10,
