@@ -20,11 +20,20 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const Color primaryColor = Color(0xFFC87038);
-  static const Color darkHeaderColor = Color(0xFF3D2314);
+  static const Color primaryColor = Color(0xFFE36414);
+  static const Color darkHeaderColor = Color(0xFF0F4C5C);
 
   final int _currentIndex = 0;
   String _filterType = 'Semua';
+  String _selectedCategory = 'Semua Kategori';
+
+  static const List<String> _categories = [
+    'Semua Kategori',
+    'Dokumen / KTM',
+    'Elektronik',
+    'Kunci & Aksesoris',
+    'Lainnya',
+  ];
 
   // CONTROLLER & STATE SEARCH BAR
   String _searchQuery = '';
@@ -75,8 +84,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final Uint8List bytes = base64Decode(base64Str);
         return Image.memory(
           bytes,
-          width: 70,
-          height: 70,
+          width: 72,
+          height: 72,
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _buildPlaceholderImage(isDark),
         );
@@ -88,8 +97,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       return Image.network(
         trimmed,
-        width: 70,
-        height: 70,
+        width: 72,
+        height: 72,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildPlaceholderImage(isDark),
       );
@@ -103,14 +112,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF7F5),
+      backgroundColor: isDark ? const Color(0xFF0E1418) : const Color(0xFFF4F7F8),
       appBar: AppBar(
         backgroundColor: darkHeaderColor,
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           'LoFo - Lost & Found',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.3),
         ),
         actions: [
           const NotificationBellButton(),
@@ -137,8 +146,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             // SEARCH BAR
             Container(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              color: isDark ? const Color(0xFF162026) : Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
               child: TextField(
                 controller: _searchController,
                 style: TextStyle(color: isDark ? Colors.white : Colors.black87),
@@ -150,7 +159,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 decoration: InputDecoration(
                   hintText: 'Cari barang atau lokasi...',
                   hintStyle: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey),
-                  prefixIcon: Icon(Icons.search, color: isDark ? Colors.grey[400] : Colors.grey),
+                  prefixIcon: Icon(Icons.search, color: isDark ? Colors.grey[400] : darkHeaderColor),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
                           icon: Icon(Icons.clear, color: isDark ? Colors.grey[400] : Colors.grey),
@@ -163,28 +172,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         )
                       : null,
                   filled: true,
-                  fillColor: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFFAF7F5),
+                  fillColor: isDark ? const Color(0xFF1F2D35) : const Color(0xFFF4F7F8),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: isDark ? Colors.grey.shade700 : Colors.grey.shade300),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: primaryColor),
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: darkHeaderColor, width: 1.5),
                   ),
                 ),
               ),
             ),
 
-            // FILTER BAR
+            // FILTER STATUS BAR
             Container(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: isDark ? const Color(0xFF162026) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
                   _buildFilterChip('Semua', isDark),
@@ -195,7 +204,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
             ),
-            Divider(height: 1, color: isDark ? Colors.grey.shade800 : null),
+
+            // FILTER KATEGORI BAR (Horizontal Scroll)
+            Container(
+              color: isDark ? const Color(0xFF162026) : Colors.white,
+              height: 44,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                scrollDirection: Axis.horizontal,
+                itemCount: _categories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final cat = _categories[index];
+                  final bool isSelected = _selectedCategory == cat;
+                  return FilterChip(
+                    label: Text(cat),
+                    selected: isSelected,
+                    selectedColor: darkHeaderColor,
+                    checkmarkColor: Colors.white,
+                    backgroundColor: isDark ? const Color(0xFF1F2D35) : const Color(0xFFE8EEF1),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? Colors.grey[200] : darkHeaderColor),
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    ),
+                    onSelected: (_) {
+                      setState(() => _selectedCategory = cat);
+                    },
+                  );
+                },
+              ),
+            ),
+            Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade300),
 
             // STREAM FIRESTORE (Disesuaikan ke koleksi 'reports')
             Expanded(
@@ -235,7 +277,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   final docs = snapshot.data?.docs ?? [];
                   final now = DateTime.now();
 
-                  // PENYARINGAN (Mendukung Auto-Hapus 30 Menit, Jenis Laporan & Kata Kunci Search)
+                  // PENYARINGAN (Auto-Hapus 30 Menit, Status, Kategori & Search)
                   final filteredDocs = docs.where((doc) {
                     final data = doc.data() as Map? ?? {};
                     final rawType = (data['type'] ?? data['status'] ?? '').toString().toLowerCase();
@@ -253,20 +295,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       }
                     }
 
-                    // 1. Filter Kategori (Hilang / Ditemukan)
-                    bool matchesCategory = true;
+                    // 1. Filter Status (Hilang / Ditemukan)
+                    bool matchesStatus = true;
                     if (_filterType == 'Hilang') {
-                      matchesCategory = rawType == 'lost' || rawType == 'barang hilang';
+                      matchesStatus = rawType == 'lost' || rawType == 'barang hilang';
                     } else if (_filterType == 'Ditemukan') {
-                      matchesCategory = rawType == 'found' || rawType == 'barang ditemukan';
+                      matchesStatus = rawType == 'found' || rawType == 'barang ditemukan';
                     }
 
-                    // 2. Filter Search Bar (Berdasarkan Judul & Lokasi)
+                    // 2. Filter Kategori Barang
+                    final itemCategory = (data['category'] ?? 'Lainnya').toString();
+                    final bool matchesCategory =
+                        _selectedCategory == 'Semua Kategori' || itemCategory == _selectedCategory;
+
+                    // 3. Filter Search Bar (Berdasarkan Judul & Lokasi)
                     final title = (data['title'] ?? '').toString().toLowerCase();
                     final location = (data['location'] ?? '').toString().toLowerCase();
                     bool matchesSearch = title.contains(_searchQuery) || location.contains(_searchQuery);
 
-                    return matchesCategory && matchesSearch;
+                    return matchesStatus && matchesCategory && matchesSearch;
                   }).toList();
 
                   // PENGURUTAN (Laporan baru/timestamp null ditaruh di Paling Atas)
@@ -307,6 +354,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                       final String title = (itemData['title'] ?? 'Tanpa Judul').toString();
                       final String location = (itemData['location'] ?? '-').toString();
+                      final String category = (itemData['category'] ?? 'Lainnya').toString();
                       final String imageUrl = (itemData['imageUrl'] ?? '').toString();
 
                       // KONVERSI TAMPILAN STATUS
@@ -315,14 +363,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       final String displayStatus = isLost ? 'Hilang' : 'Ditemukan';
 
                       return Card(
-                        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                        color: isDark ? const Color(0xFF162026) : Colors.white,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                          ),
                         ),
-                        elevation: 2,
+                        elevation: 1.5,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () {
                             Navigator.push(
                               context,
@@ -338,7 +389,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             child: Row(
                               children: [
                                 ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(10),
                                   child: _renderItemImage(imageUrl, isDark),
                                 ),
                                 const SizedBox(width: 14),
@@ -347,11 +398,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
+                                        category.toUpperCase(),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.6,
+                                          color: isDark ? Colors.tealAccent[200] : darkHeaderColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
                                         title,
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 16,
-                                          color: isDark ? Colors.white : darkHeaderColor,
+                                          color: isDark ? Colors.white : const Color(0xFF1A252B),
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -365,7 +426,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             child: Text(
                                               location,
                                               style: TextStyle(
-                                                color: isDark ? Colors.grey[300] : Colors.grey,
+                                                color: isDark ? Colors.grey[300] : Colors.grey[700],
                                                 fontSize: 13,
                                               ),
                                               maxLines: 1,
@@ -378,18 +439,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                 ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: isLost ? const Color(0xFFFFEBEE) : const Color(0xFFE8F5E9),
+                                    color: isLost ? const Color(0xFFFFEBEE) : const Color(0xFFE0F2F1),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: isLost ? Colors.red : Colors.green,
+                                      color: isLost ? Colors.redAccent : const Color(0xFF00897B),
                                     ),
                                   ),
                                   child: Text(
                                     displayStatus,
                                     style: TextStyle(
-                                      color: isLost ? Colors.red[800] : Colors.green[800],
+                                      color: isLost ? Colors.red[800] : const Color(0xFF00695C),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                     ),
@@ -409,7 +470,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
       bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF162026) : Colors.white,
         currentIndex: _currentIndex,
         selectedItemColor: primaryColor,
         unselectedItemColor: isDark ? Colors.grey[400] : Colors.grey,
@@ -438,7 +499,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       label: Text(label),
       selected: isSelected,
       selectedColor: primaryColor,
-      backgroundColor: isDark ? const Color(0xFF2C2C2C) : Colors.grey[200],
+      backgroundColor: isDark ? const Color(0xFF1F2D35) : Colors.grey[200],
       labelStyle: TextStyle(
         color: isSelected ? Colors.white : (isDark ? Colors.white : Colors.black87),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -455,9 +516,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildPlaceholderImage(bool isDark) {
     return Container(
-      width: 70,
-      height: 70,
-      color: isDark ? const Color(0xFF2C2C2C) : Colors.grey[200],
+      width: 72,
+      height: 72,
+      color: isDark ? const Color(0xFF1F2D35) : const Color(0xFFE8EEF1),
       child: Icon(Icons.image_not_supported, color: isDark ? Colors.grey[400] : Colors.grey, size: 30),
     );
   }

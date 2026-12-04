@@ -22,6 +22,10 @@ class AddItemScreen extends StatefulWidget {
 class _AddItemScreenState extends State<AddItemScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  static const Color primaryColor = Color(0xFFE36414);
+  static const Color headerColor = Color(0xFF0F4C5C);
+  static const Color bgColor = Color(0xFFF4F7F8);
+
   final int _currentIndex = 1;
 
   // Form Field Controllers
@@ -37,7 +41,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
   DateTime? _selectedIncidentTime;
 
   final String _reportType = 'Barang Hilang';
+  String _selectedCategory = 'Dokumen / KTM';
   bool _isLoading = false;
+
+  static const List<String> _categories = [
+    'Dokumen / KTM',
+    'Elektronik',
+    'Kunci & Aksesoris',
+    'Lainnya',
+  ];
 
   void _onItemTapped(int index) {
     if (index == _currentIndex || _isLoading) return;
@@ -52,11 +64,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
   String _compressAndEncodeBase64(Uint8List rawBytes) {
     final decoded = img.decodeImage(rawBytes);
     if (decoded == null) {
-      return 'data:image/jpeg;base64,\${base64Encode(rawBytes)}';
+      return 'data:image/jpeg;base64,${base64Encode(rawBytes)}';
     }
     final resized = decoded.width > 720 ? img.copyResize(decoded, width: 720) : decoded;
     final compressedJpg = img.encodeJpg(resized, quality: 70);
-    return 'data:image/jpeg;base64,\${base64Encode(compressedJpg)}';
+    return 'data:image/jpeg;base64,${base64Encode(compressedJpg)}';
   }
 
   void _showTopNotification({required String title, required String message}) {
@@ -73,7 +85,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFF3D2314),
+              color: headerColor,
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
@@ -88,7 +100,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: const BoxDecoration(
-                    color: Color(0xFFC87038),
+                    color: primaryColor,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.check_circle_outline, color: Colors.white, size: 22),
@@ -111,7 +123,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       Text(
                         message,
                         style: TextStyle(
-                          color: Colors.grey.shade300,
+                          color: Colors.grey.shade200,
                           fontSize: 12,
                         ),
                         maxLines: 2,
@@ -167,7 +179,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengambil gambar: \$e')),
+        SnackBar(content: Text('Gagal mengambil gambar: $e')),
       );
     }
   }
@@ -185,7 +197,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.camera_alt, color: Color(0xFFC87038)),
+                leading: const Icon(Icons.camera_alt, color: primaryColor),
                 title: const Text('Ambil Foto dari Kamera'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -193,7 +205,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library, color: Color(0xFFC87038)),
+                leading: const Icon(Icons.photo_library, color: primaryColor),
                 title: const Text('Pilih File / Galeri Foto'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -228,6 +240,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       await FirebaseFirestore.instance.collection('reports').add({
         'userId': user.uid,
         'type': _reportType,
+        'category': _selectedCategory,
         'foundAt': null,
         'title': titleText,
         'location': locationText,
@@ -247,7 +260,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       if (mounted) {
         _showTopNotification(
           title: 'Laporan Berhasil Dibuat! 📢',
-          message: 'Barang "$titleText" di $locationText telah dicatat di sistem LoFo.',
+          message: 'Barang "$titleText" ($_selectedCategory) di $locationText telah dicatat.',
         );
       }
 
@@ -261,11 +274,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
         _selectedImage = null;
         _base64ImageData = null;
         _selectedIncidentTime = null;
+        _selectedCategory = 'Dokumen / KTM';
       });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menambahkan laporan: \$e')),
+        SnackBar(content: Text('Gagal menambahkan laporan: $e')),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -285,10 +299,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF7F5),
+      backgroundColor: bgColor,
       appBar: AppBar(
         title: const Text('Tambah Laporan Barang'),
-        backgroundColor: const Color(0xFF3D2314),
+        backgroundColor: headerColor,
         foregroundColor: Colors.white,
         automaticallyImplyLeading: false,
       ),
@@ -301,7 +315,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
               child: Card(
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   side: BorderSide(color: Colors.grey.shade300),
                 ),
                 child: Padding(
@@ -316,17 +330,40 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.shopping_bag_outlined),
-                          prefixIconColor: Colors.black54,
+                          prefixIconColor: headerColor,
                           hintText: 'Nama Barang',
                           hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(color: Colors.grey.shade300),
                           ),
                         ),
                         validator: (v) => v == null || v.isEmpty ? 'Nama barang wajib diisi' : null,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Pilihan Kategori Barang
+                      DropdownButtonFormField<String>(
+                        value: _selectedCategory,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.category_outlined, color: headerColor),
+                          filled: true,
+                          fillColor: Colors.grey.shade50,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: Colors.grey.shade300),
+                          ),
+                        ),
+                        items: _categories
+                            .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                            .toList(),
+                        onChanged: _isLoading
+                            ? null
+                            : (val) {
+                                if (val != null) setState(() => _selectedCategory = val);
+                              },
                       ),
                       const SizedBox(height: 12),
 
@@ -337,13 +374,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.location_on_outlined),
-                          prefixIconColor: Colors.black54,
+                          prefixIconColor: headerColor,
                           hintText: 'Lokasi Ditemukan / Hilang di Kampus',
                           hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(color: Colors.grey.shade300),
                           ),
                         ),
@@ -358,17 +395,17 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             : () => LofoFeaturesHelper.pickIncidentDateTime(context, (picked) {
                                   setState(() => _selectedIncidentTime = picked);
                                 }),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                           decoration: BoxDecoration(
                             color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: Colors.grey.shade400),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.access_time, color: Colors.black54),
+                              const Icon(Icons.access_time, color: headerColor),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -385,7 +422,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                                   ),
                                 ),
                               ),
-                              const Icon(Icons.calendar_today, size: 18, color: Color(0xFFC87038)),
+                              const Icon(Icons.calendar_today, size: 18, color: primaryColor),
                             ],
                           ),
                         ),
@@ -400,13 +437,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         style: const TextStyle(color: Colors.black87),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.phone_outlined),
-                          prefixIconColor: Colors.black54,
+                          prefixIconColor: headerColor,
                           hintText: 'Nomor Telepon / WhatsApp',
                           hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(color: Colors.grey.shade300),
                           ),
                         ),
@@ -428,13 +465,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                               }),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.image_outlined),
-                                prefixIconColor: Colors.black54,
+                                prefixIconColor: headerColor,
                                 hintText: 'URL Gambar (Opsional)',
                                 hintStyle: TextStyle(color: Colors.grey.shade600),
                                 filled: true,
                                 fillColor: Colors.grey.shade50,
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(10),
                                   borderSide: BorderSide(color: Colors.grey.shade300),
                                 ),
                               ),
@@ -444,11 +481,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
                           ElevatedButton(
                             onPressed: _isLoading ? null : _showImageSourceOptions,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFC87038),
+                              backgroundColor: primaryColor,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                             child: const Icon(Icons.camera_alt),
@@ -463,19 +500,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         height: 160,
                         decoration: BoxDecoration(
                           color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Colors.grey.shade300),
                         ),
                         child: _selectedImage != null
                             ? ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(10),
                                 child: kIsWeb
                                     ? Image.network(_selectedImage!.path, fit: BoxFit.cover)
                                     : Image.file(File(_selectedImage!.path), fit: BoxFit.cover),
                               )
                             : _imageUrlController.text.isNotEmpty
                                 ? ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(10),
                                     child: Image.network(
                                       _imageUrlController.text,
                                       fit: BoxFit.cover,
@@ -509,13 +546,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                             padding: EdgeInsets.only(bottom: 32),
                             child: Icon(Icons.description_outlined),
                           ),
-                          prefixIconColor: Colors.black54,
+                          prefixIconColor: headerColor,
                           hintText: 'Deskripsi Detail',
                           hintStyle: TextStyle(color: Colors.grey.shade600),
                           filled: true,
                           fillColor: Colors.grey.shade50,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(color: Colors.grey.shade300),
                           ),
                         ),
@@ -529,10 +566,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
                         child: ElevatedButton(
                           onPressed: _isLoading ? null : _submitReport,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFC87038),
+                            backgroundColor: primaryColor,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           child: _isLoading
@@ -569,13 +606,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(color: Color(0xFFC87038)),
+                        CircularProgressIndicator(color: primaryColor),
                         SizedBox(height: 16),
                         Text(
                           'Menyimpan Laporan...',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF3D2314),
+                            color: headerColor,
                           ),
                         ),
                       ],
@@ -589,7 +626,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: _onItemTapped,
-        selectedItemColor: const Color(0xFFC87038),
+        selectedItemColor: primaryColor,
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         items: const [
